@@ -48,7 +48,8 @@ function rita(w, h) {
 
 function text(t, x, y, storlek, farg, justering) {
   ctx.fillStyle = farg || '#2C2A26';
-  ctx.font = '700 ' + Math.round(storlek) + 'px system-ui, sans-serif';
+  /* never smaller than 12 px, so the labels can be read on a phone too */
+  ctx.font = '700 ' + Math.round(Math.max(12, storlek)) + 'px system-ui, sans-serif';
   ctx.textAlign = justering || 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(t, x, y);
@@ -63,32 +64,50 @@ function ritaBlandning(w, h) {
   ctx.moveTo(cx - bw / 2, y); ctx.lineTo(cx + bw / 2, y);
   ctx.lineTo(cx + bw * 0.42, bas); ctx.lineTo(cx - bw * 0.42, bas);
   ctx.closePath(); ctx.fill();
-  /* grumligt vatten */
-  ctx.fillStyle = '#C9B48A';
-  ctx.beginPath();
-  ctx.moveTo(cx - bw * 0.47, y + bh * 0.22);
-  ctx.lineTo(cx + bw * 0.47, y + bh * 0.22);
-  ctx.lineTo(cx + bw * 0.42, bas - 4); ctx.lineTo(cx - bw * 0.42, bas - 4);
-  ctx.closePath(); ctx.fill();
-  /* sand som lagt sig på botten */
-  ctx.fillStyle = '#A98B55';
-  ctx.beginPath();
-  ctx.moveTo(cx - bw * 0.42, bas - 4);
-  ctx.quadraticCurveTo(cx, bas - bh * 0.34, cx + bw * 0.42, bas - 4);
-  ctx.closePath(); ctx.fill();
-  /* sandkorn som svävar */
-  ctx.fillStyle = '#8C6E3E';
-  [[-0.20, 0.38], [0.10, 0.30], [0.24, 0.46], [-0.05, 0.52], [0.16, 0.60]].forEach(function (p) {
+  /* bägarens innehåll följer frågan: sand i vatten, järn och sand, grus och sand, saltvatten, olja och vatten */
+  const i = S.i;
+  const lager = function (top, bottom, farg) {
+    const k = function (yy) { return bw * (0.5 - 0.08 * (yy - y) / bh); };
+    ctx.fillStyle = farg;
     ctx.beginPath();
-    ctx.arc(cx + p[0] * bw, y + p[1] * bh, Math.max(2, bw * 0.014), 0, Math.PI * 2);
-    ctx.fill();
-  });
+    ctx.moveTo(cx - k(top), top); ctx.lineTo(cx + k(top), top);
+    ctx.lineTo(cx + k(bottom), bottom); ctx.lineTo(cx - k(bottom), bottom);
+    ctx.closePath(); ctx.fill();
+  };
+  const korn = function (lista, r, farg) {
+    ctx.fillStyle = farg;
+    lista.forEach(function (p) {
+      ctx.beginPath(); ctx.arc(cx + p[0] * bw, y + p[1] * bh, r, 0, Math.PI * 2); ctx.fill();
+    });
+  };
+  const hog = function (farg, hojd) {
+    ctx.fillStyle = farg;
+    ctx.beginPath();
+    ctx.moveTo(cx - bw * 0.42, bas - 4);
+    ctx.quadraticCurveTo(cx, bas - bh * hojd, cx + bw * 0.42, bas - 4);
+    ctx.closePath(); ctx.fill();
+  };
+  if (i === 1 || i === 2) {
+    /* torr blandning i en hög */
+    hog('#D8C08E', 0.9);
+    if (i === 1) korn([[-0.18, 0.80], [0.05, 0.70], [0.20, 0.86], [-0.06, 0.88], [0.12, 0.62], [-0.25, 0.92], [0.28, 0.93], [0.0, 0.79]], Math.max(2, bw * 0.016), '#4A4F55');
+    else korn([[-0.16, 0.82], [0.12, 0.74], [0.22, 0.90], [-0.02, 0.66], [-0.28, 0.93]], Math.max(5, bw * 0.045), '#8E8A82');
+  } else if (i === 3) {
+    lager(y + bh * 0.22, bas - 4, '#BFDDEA');
+  } else if (i === 4) {
+    lager(y + bh * 0.22, y + bh * 0.42, '#F1D27A');
+    lager(y + bh * 0.42, bas - 4, '#BFDDEA');
+  } else {
+    lager(y + bh * 0.22, bas - 4, '#C9B48A');
+    hog('#A98B55', 0.34);
+    korn([[-0.20, 0.38], [0.10, 0.30], [0.24, 0.46], [-0.05, 0.52], [0.16, 0.60]], Math.max(2, bw * 0.014), '#8C6E3E');
+  }
   ctx.strokeStyle = '#2C2A26'; ctx.lineWidth = 2.5;
   ctx.beginPath();
   ctx.moveTo(cx - bw / 2, y); ctx.lineTo(cx - bw * 0.42, bas);
   ctx.lineTo(cx + bw * 0.42, bas); ctx.lineTo(cx + bw / 2, y);
   ctx.stroke();
-  text('sand + vatten', cx, bas + 30, Math.min(w * 0.026, 21), '#2C2A26');
+  text(['sand + vatten', 'järnfilspån + sand', 'grus + sand', 'saltvatten', 'olja + vatten'][i] || 'en blandning', cx, bas + 30, Math.min(w * 0.026, 21), '#2C2A26');
 
   /* höger sida: de tre vägarna, som ikoner utan text */
   const ix = w * 0.70, iy = h * 0.34;
@@ -282,7 +301,13 @@ function startaBild(tyst) {
   kk.className = '';
   const rad = $('#svar');
   rad.innerHTML = '';
-  u.svar.forEach(function (text, k) {
+  /* the cards in a new order every time: in data.js the right answer is often the first */
+  const ordning = u.svar.map(function (_, k) { return k; });
+  for (let j = ordning.length - 1; j > 0; j--) {
+    const r = Math.floor(Math.random() * (j + 1)); const t = ordning[j]; ordning[j] = ordning[r]; ordning[r] = t;
+  }
+  ordning.forEach(function (k) {
+    const text = u.svar[k];
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'svar';

@@ -86,7 +86,7 @@ h1{font-size:2rem;margin:.2rem 0 .4rem;letter-spacing:.5px}
   #scen{min-height:130px}
   #kotte{width:42px;height:42px}
   #svar{flex-direction:column;gap:8px}
-  .svar{min-height:58px;font-size:1.05rem;padding:8px 10px}
+  .svar{flex:0 0 auto;min-height:58px;font-size:1.05rem;padding:8px 10px}
 }
 @media (max-height:640px){
   #scen{min-height:110px}
